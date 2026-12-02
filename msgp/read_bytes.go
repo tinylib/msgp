@@ -912,6 +912,11 @@ func ReadExactBytes(b []byte, into []byte) (o []byte, err error) {
 		return
 	}
 
+	if len(b) < len(into) {
+		err = ErrShortBytes
+		return
+	}
+
 	o = b[copy(into, b):]
 	return
 }
