@@ -502,6 +502,46 @@ func TestReadBytesBytes(t *testing.T) {
 	}
 }
 
+func TestReadExactBytes(t *testing.T) {
+	want := [4]byte{1, 2, 3, 4}
+	valid := []struct {
+		in   []byte
+		left []byte
+	}{
+		{[]byte{mbin8, 4, 1, 2, 3, 4}, nil},
+		{[]byte{mbin8, 4, 1, 2, 3, 4, 0xaa, 0xbb}, []byte{0xaa, 0xbb}},
+		{[]byte{mbin16, 0, 4, 1, 2, 3, 4, 0xaa, 0xbb}, []byte{0xaa, 0xbb}},
+		{[]byte{mbin32, 0, 0, 0, 4, 1, 2, 3, 4, 0xaa, 0xbb}, []byte{0xaa, 0xbb}},
+	}
+	for i, tc := range valid {
+		var into [4]byte
+		left, err := ReadExactBytes(tc.in, into[:])
+		if err != nil {
+			t.Fatalf("case %d: unexpected err: %v", i, err)
+		}
+		if into != want || !bytes.Equal(left, tc.left) {
+			t.Fatalf("case %d: got into=%x left=%x, want into=%x left=%x", i, into, left, want, tc.left)
+		}
+	}
+
+	truncated := [][]byte{
+		{mbin8, 4},
+		{mbin8, 4, 1, 2},
+		{mbin16, 0, 4, 1, 2, 3},
+		{mbin32, 0, 0, 0, 4, 1},
+	}
+	sentinel := [4]byte{0xde, 0xad, 0xbe, 0xef}
+	for i, in := range truncated {
+		into := sentinel
+		if _, err := ReadExactBytes(in, into[:]); err != ErrShortBytes {
+			t.Fatalf("truncated case %d: got err=%v, want %v", i, err, ErrShortBytes)
+		}
+		if into != sentinel {
+			t.Fatalf("truncated case %d: mutated into: got %x, want %x", i, into, sentinel)
+		}
+	}
+}
+
 func TestReadZCBytes(t *testing.T) {
 	var buf bytes.Buffer
 	en := NewWriter(&buf)
