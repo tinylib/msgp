@@ -10,7 +10,7 @@ import (
 	"github.com/tinylib/msgp/gen"
 )
 
-const testBuildSrc = `package main
+const testTagsSrc = `package main
 
 type Thing struct {
 	A int
@@ -18,31 +18,31 @@ type Thing struct {
 }
 `
 
-// generateWithTestBuild writes testBuildSrc into a fresh directory and runs
-// the generator with -testbuild set to expr. It returns the directory.
-func generateWithTestBuild(t *testing.T, expr string) (string, error) {
+// generateWithTestTags writes testTagsSrc into a fresh directory and runs
+// the generator with -testtags set to expr. It returns the directory.
+func generateWithTestTags(t *testing.T, expr string) (string, error) {
 	t.Helper()
-	return generateWithTestBuildMode(t, expr, gen.Encode|gen.Decode|gen.Size|gen.Marshal|gen.Unmarshal|gen.Test)
+	return generateWithTestTagsMode(t, expr, gen.Encode|gen.Decode|gen.Size|gen.Marshal|gen.Unmarshal|gen.Test)
 }
 
-// generateWithTestBuildMode is generateWithTestBuild with an explicit mode.
-func generateWithTestBuildMode(t *testing.T, expr string, mode gen.Method) (string, error) {
+// generateWithTestTagsMode is generateWithTestTags with an explicit mode.
+func generateWithTestTagsMode(t *testing.T, expr string, mode gen.Method) (string, error) {
 	t.Helper()
 
-	old := *testBuild
-	*testBuild = expr
-	t.Cleanup(func() { *testBuild = old })
+	old := *testTags
+	*testTags = expr
+	t.Cleanup(func() { *testTags = old })
 
 	dir := t.TempDir()
 	mainFilename := filepath.Join(dir, "main.go")
-	if err := os.WriteFile(mainFilename, []byte(testBuildSrc), 0o600); err != nil {
+	if err := os.WriteFile(mainFilename, []byte(testTagsSrc), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	return dir, Run(mainFilename, mode, false)
 }
 
-func TestTestBuildConstraint(t *testing.T) {
+func TestTestTags(t *testing.T) {
 	cases := []struct {
 		expr     string
 		wantLine string
@@ -70,7 +70,7 @@ func TestTestBuildConstraint(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.expr, func(t *testing.T) {
-			dir, err := generateWithTestBuild(t, tc.expr)
+			dir, err := generateWithTestTags(t, tc.expr)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -119,8 +119,8 @@ func TestTestBuildConstraint(t *testing.T) {
 	}
 }
 
-func TestTestBuildConstraintEmpty(t *testing.T) {
-	dir, err := generateWithTestBuild(t, "")
+func TestTestTagsEmpty(t *testing.T) {
+	dir, err := generateWithTestTags(t, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,10 +136,10 @@ func TestTestBuildConstraintEmpty(t *testing.T) {
 	}
 }
 
-func TestTestBuildConstraintInvalid(t *testing.T) {
+func TestTestTagsInvalid(t *testing.T) {
 	for _, expr := range []string{"a,b", "a &&", "(a", "a\npackage x", "a b", "//go:build", "// +build test"} {
 		t.Run(expr, func(t *testing.T) {
-			dir, err := generateWithTestBuild(t, expr)
+			dir, err := generateWithTestTags(t, expr)
 			if err == nil {
 				t.Fatalf("expected an error for %q", expr)
 			}
@@ -155,8 +155,8 @@ func TestTestBuildConstraintInvalid(t *testing.T) {
 	}
 }
 
-func TestTestBuildConstraintWithoutTests(t *testing.T) {
-	dir, err := generateWithTestBuildMode(t, "test", gen.Encode|gen.Decode|gen.Size|gen.Marshal|gen.Unmarshal)
+func TestTestTagsWithoutTests(t *testing.T) {
+	dir, err := generateWithTestTagsMode(t, "test", gen.Encode|gen.Decode|gen.Size|gen.Marshal|gen.Unmarshal)
 	if err != nil {
 		t.Fatal(err)
 	}

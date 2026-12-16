@@ -1,6 +1,9 @@
 package printer
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNormalizeBuildConstraint(t *testing.T) {
 	for in, want := range map[string]string{
@@ -23,9 +26,21 @@ func TestNormalizeBuildConstraint(t *testing.T) {
 		}
 	}
 
-	for _, in := range []string{"a,b", "//go:build", "//go:buildtest", "// +build test", "a\nb", "a\rb"} {
-		if got, err := normalizeBuildConstraint(in); err == nil {
+	for in, hint := range map[string]string{
+		"a,b":            `not ","`,
+		"//go:build":     "empty expression",
+		"//go:buildtest": "pass the expression only",
+		"// +build test": `"// +build" syntax is not supported`,
+		"a\nb":           "single line",
+		"a\rb":           "single line",
+	} {
+		got, err := normalizeBuildConstraint(in)
+		if err == nil {
 			t.Errorf("normalizeBuildConstraint(%q) = %q, want an error", in, got)
+			continue
+		}
+		if !strings.Contains(err.Error(), hint) {
+			t.Errorf("normalizeBuildConstraint(%q) error %q does not contain %q", in, err, hint)
 		}
 	}
 }
