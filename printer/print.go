@@ -3,6 +3,7 @@ package printer
 import (
 	"bytes"
 	"fmt"
+	"go/build/constraint"
 	"hash/crc32"
 	"io"
 	"math"
@@ -17,11 +18,30 @@ import (
 
 var Logf func(s string, v ...any)
 
+// Options holds optional settings for PrintFileWithOptions.
+type Options struct {
+	// TestBuildConstraint, when non-empty, is a build constraint expression
+	// (for example "test" or "integration && !race") written as a //go:build
+	// line at the top of the generated test file. It is ignored when tests
+	// are not generated.
+	TestBuildConstraint string
+}
+
 // PrintFile prints the methods for the provided list
 // of elements to the given file name and canonical
 // package path.
 func PrintFile(file string, f *parse.FileSet, mode gen.Method) error {
-	out, tests, err := generate(file, f, mode)
+	return PrintFileWithOptions(file, f, mode, Options{})
+}
+
+// PrintFileWithOptions is like PrintFile, but applies the given Options.
+func PrintFileWithOptions(file string, f *parse.FileSet, mode gen.Method, opts Options) error {
+	testBuild, err := NormalizeBuildConstraint(opts.TestBuildConstraint)
+	if err != nil {
+		return err
+	}
+
+	out, tests, err := generate(file, f, mode, testBuild)
 	if err != nil {
 		return err
 	}
@@ -86,7 +106,33 @@ func dedupImports(imp []string) []string {
 	return r
 }
 
-func generate(file string, f *parse.FileSet, mode gen.Method) (*bytes.Buffer, *bytes.Buffer, error) {
+// NormalizeBuildConstraint validates expr as a build constraint expression,
+// as it would appear after "//go:build ", and returns it in canonical form.
+// An empty (or all-blank) expr yields an empty result and no error.
+func NormalizeBuildConstraint(expr string) (string, error) {
+	expr = strings.TrimSpace(expr)
+	if expr == "" {
+		return "", nil
+	}
+
+	// A newline would let the value escape the //go:build line, and
+	// constraint.Parse only looks at the first line, so reject it outright.
+	if strings.ContainsAny(expr, "\r\n") {
+		return "", fmt.Errorf("invalid build constraint %q: must be a single line", expr)
+	}
+
+	x, err := constraint.Parse("//go:build " + expr)
+	if err != nil {
+		hint := ""
+		if strings.Contains(expr, ",") {
+			hint = ` (use "&&" or "||" to combine tags, not ",")`
+		}
+		return "", fmt.Errorf("invalid build constraint %q: %w%s", expr, err, hint)
+	}
+	return x.String(), nil
+}
+
+func generate(file string, f *parse.FileSet, mode gen.Method, testBuild string) (*bytes.Buffer, *bytes.Buffer, error) {
 	outbuf := bytes.NewBuffer(make([]byte, 0, 4096))
 	writePkgHeader(outbuf, f.Package)
 
@@ -108,6 +154,10 @@ func generate(file string, f *parse.FileSet, mode gen.Method) (*bytes.Buffer, *b
 	var testwr io.Writer
 	if mode&gen.Test == gen.Test {
 		testbuf = bytes.NewBuffer(make([]byte, 0, 4096))
+		if testBuild != "" {
+			// The blank line keeps the constraint from being read as part of a doc comment.
+			fmt.Fprintf(testbuf, "//go:build %s\n\n", testBuild)
+		}
 		writePkgHeader(testbuf, f.Package)
 		if mode&(gen.Encode|gen.Decode) != 0 {
 			writeImportHeader(testbuf, "bytes", "github.com/tinylib/msgp/msgp", "testing")

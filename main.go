@@ -17,6 +17,7 @@
 //	-io = satisfy the `msgp.Decodable` and `msgp.Encodable` interfaces (default is true)
 //	-marshal = satisfy the `msgp.Marshaler` and `msgp.Unmarshaler` interfaces (default is true)
 //	-tests = generate tests and benchmarks (default is true)
+//	-testbuild = build constraint expression for the generated test file, e.g. "test" or "integration && !race" (default is none)
 //
 // For more information, please read README.md, and the wiki at github.com/tinylib/msgp
 package main
@@ -39,6 +40,7 @@ var (
 	encode     = flag.Bool("io", true, "create Encode and Decode methods")
 	marshal    = flag.Bool("marshal", true, "create Marshal and Unmarshal methods")
 	tests      = flag.Bool("tests", true, "create tests and benchmarks")
+	testBuild  = flag.String("testbuild", "", "build constraint expression for the generated test file, e.g. \"test\" or \"integration && !race\"")
 	unexported = flag.Bool("unexported", false, "also process unexported types and fields")
 	verbose    = flag.Bool("v", false, "verbose diagnostics")
 	directives = stringArrFlags{}
@@ -95,6 +97,10 @@ func main() {
 		exitln("No methods to generate; -io=false && -marshal=false")
 	}
 
+	if !*tests && strings.TrimSpace(*testBuild) != "" {
+		fmt.Fprintln(os.Stderr, "warning: -testbuild has no effect with -tests=false")
+	}
+
 	if err := Run(*file, mode, *unexported); err != nil {
 		exitln(err.Error())
 	}
@@ -117,7 +123,9 @@ func Run(gofile string, mode gen.Method, unexported bool) error {
 		diagf("No types requiring code generation were found!")
 	}
 
-	return printer.PrintFile(newFilename(gofile, fs.Package), fs, mode)
+	return printer.PrintFileWithOptions(newFilename(gofile, fs.Package), fs, mode, printer.Options{
+		TestBuildConstraint: *testBuild,
+	})
 }
 
 // picks a new file name based on input flags and input filename(s).
