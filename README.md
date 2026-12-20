@@ -104,6 +104,20 @@ Here some of the known limitations/restrictions:
 
 If the output compiles, then there's a pretty good chance things are fine. (Plus, we generate tests for you.) *Please, please, please* file an issue if you think the generator is writing broken code.
 
+### Security
+
+By default, input is assumed to be trusted. The decoder honors the sizes declared in the data,
+so a few bytes claiming a large array, map, string or binary will cause a matching allocation.
+This is expected behavior and not a vulnerability.
+
+If you decode untrusted input, configure limits:
+
+- `msgp.Reader`: `SetMaxElements`, `SetMaxStringLength` and `SetMaxRecursionDepth` cap bin/extension payloads, strings, map keys and nesting depth.
+- Generated code: the `//msgp:limit arrays:n maps:n` file directive and the `msg:"name,limit=n"` field tag cap slice and map sizes in both `DecodeMsg` and `UnmarshalMsg`. Without them, generated code allocates whatever size the input declares.
+
+Only issues that lead to remote code execution are treated as security issues.
+Everything else, including panics, excessive allocations, and hangs on malformed input, is a regular bug: please open a normal issue.
+
 ### Performance
 
 If you like benchmarks, see [here](http://bravenewgeek.com/so-you-wanna-go-fast/) and [here](https://github.com/alecthomas/go_serialization_benchmarks).
