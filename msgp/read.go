@@ -108,7 +108,12 @@ type Decodable interface {
 	DecodeMsg(*Reader) error
 }
 
-// Decode decodes 'd' from 'r'.
+// Decode decodes one message from r into d.
+//
+// Decode buffers input and may read past the end of the message.
+// Any extra bytes are discarded when Decode returns. For a stream of
+// messages, create one [Reader] with [NewReader] and pass it to each
+// message's DecodeMsg method.
 func Decode(r io.Reader, d Decodable) error {
 	rd := NewReader(r)
 	err := d.DecodeMsg(rd)
