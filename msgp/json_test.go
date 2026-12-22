@@ -100,6 +100,31 @@ func TestCopyJSONNumericMapKeys(t *testing.T) {
 	}
 }
 
+func TestCopyJSONEmptyMapKey(t *testing.T) {
+	const want = `{"":1,"a":{"":"x"}}`
+	in := []byte{
+		mfixmap | 2,
+		mfixstr, 1,
+		mfixstr | 1, 'a', mfixmap | 1, mstr8, 0, mfixstr | 1, 'x',
+	}
+
+	var js bytes.Buffer
+	if _, err := CopyToJSON(&js, bytes.NewReader(in)); err != nil {
+		t.Fatal(err)
+	}
+	if js.String() != want {
+		t.Errorf("CopyToJSON: got %s, want %s", js.String(), want)
+	}
+
+	js.Reset()
+	if _, err := UnmarshalAsJSON(&js, in); err != nil {
+		t.Fatal(err)
+	}
+	if js.String() != want {
+		t.Errorf("UnmarshalAsJSON: got %s, want %s", js.String(), want)
+	}
+}
+
 // Encoder should generate valid utf-8 even if passed bad input
 func TestCopyJSONNegativeUTF8(t *testing.T) {
 	// Single string with non-compliant utf-8 byte

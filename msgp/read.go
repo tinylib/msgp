@@ -485,12 +485,11 @@ func (m *Reader) ReadMapKey(scratch []byte) ([]byte, error) {
 }
 
 // ReadMapKeyPtr returns a []byte pointing to the contents
-// of a valid map key. The key cannot be empty, and it
-// must be shorter than the total buffer size of the
-// *Reader. Additionally, the returned slice is only
-// valid until the next *Reader method call. Users
-// should exercise extreme care when using this
-// method; writing into the returned slice may
+// of a valid map key. The key must be shorter than the
+// total buffer size of the *Reader. Additionally, the
+// returned slice is only valid until the next *Reader
+// method call. Users should exercise extreme care when
+// using this method; writing into the returned slice may
 // corrupt future reads.
 func (m *Reader) ReadMapKeyPtr() ([]byte, error) {
 	lead, err := m.R.PeekByte()
@@ -527,9 +526,6 @@ func (m *Reader) ReadMapKeyPtr() ([]byte, error) {
 		return nil, badPrefix(StrType, lead)
 	}
 fill:
-	if read == 0 {
-		return nil, ErrShortBytes
-	}
 	if uint64(read) > m.GetMaxStringLength() {
 		return nil, ErrLimitExceeded
 	}
