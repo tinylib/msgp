@@ -223,8 +223,9 @@ func (n *Number) CoerceInt() (int64, bool) {
 	case UintType:
 		return int64(n.bits), n.bits <= math.MaxInt64
 	case Float32Type:
+		// As a float, math.MaxInt64 rounds up to 2^63, which is out of range.
 		f := math.Float32frombits(uint32(n.bits))
-		if n.isExactInt() && f <= math.MaxInt64 && f >= math.MinInt64 {
+		if n.isExactInt() && f < math.MaxInt64 && f >= math.MinInt64 {
 			return int64(f), true
 		}
 		if n.bits == 0 || n.bits == 1<<31 {
@@ -232,7 +233,7 @@ func (n *Number) CoerceInt() (int64, bool) {
 		}
 	case Float64Type:
 		f := math.Float64frombits(n.bits)
-		if n.isExactInt() && f <= math.MaxInt64 && f >= math.MinInt64 {
+		if n.isExactInt() && f < math.MaxInt64 && f >= math.MinInt64 {
 			return int64(f), true
 		}
 		return 0, n.bits == 0 || n.bits == 1<<63
@@ -256,8 +257,9 @@ func (n *Number) CoerceUInt() (uint64, bool) {
 	case UintType:
 		return n.bits, true
 	case Float32Type:
+		// As a float, math.MaxUint64 rounds up to 2^64, which is out of range.
 		f := math.Float32frombits(uint32(n.bits))
-		if f >= 0 && f <= math.MaxUint64 && n.isExactInt() {
+		if f >= 0 && f < math.MaxUint64 && n.isExactInt() {
 			return uint64(f), true
 		}
 		if n.bits == 0 || n.bits == 1<<31 {
@@ -265,7 +267,7 @@ func (n *Number) CoerceUInt() (uint64, bool) {
 		}
 	case Float64Type:
 		f := math.Float64frombits(n.bits)
-		if f >= 0 && f <= math.MaxUint64 && n.isExactInt() {
+		if f >= 0 && f < math.MaxUint64 && n.isExactInt() {
 			return uint64(f), true
 		}
 		return 0, n.bits == 0 || n.bits == 1<<63

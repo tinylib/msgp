@@ -95,6 +95,60 @@ func TestNumber(t *testing.T) {
 	}
 }
 
+func TestNumberCoerceBounds(t *testing.T) {
+	two63 := math.Exp2(63)
+	two64 := math.Exp2(64)
+	ints := []struct {
+		f32  bool
+		f    float64
+		want int64
+		ok   bool
+	}{
+		{f: two63, want: 0, ok: false},
+		{f32: true, f: two63, want: 0, ok: false},
+		{f: math.Nextafter(two63, 0), want: 1<<63 - 1024, ok: true},
+		{f32: true, f: float64(math.Nextafter32(float32(two63), 0)), want: 1<<63 - 1<<39, ok: true},
+		{f: -two63, want: math.MinInt64, ok: true},
+		{f32: true, f: -two63, want: math.MinInt64, ok: true},
+	}
+	for _, tc := range ints {
+		var n Number
+		if tc.f32 {
+			n.AsFloat32(float32(tc.f))
+		} else {
+			n.AsFloat64(tc.f)
+		}
+		got, ok := n.CoerceInt()
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("CoerceInt(%s %v): got (%d, %t), want (%d, %t)", n.Type(), tc.f, got, ok, tc.want, tc.ok)
+		}
+	}
+
+	uints := []struct {
+		f32  bool
+		f    float64
+		want uint64
+		ok   bool
+	}{
+		{f: two64, want: 0, ok: false},
+		{f32: true, f: two64, want: 0, ok: false},
+		{f: math.Nextafter(two64, 0), want: 1<<64 - 2048, ok: true},
+		{f32: true, f: float64(math.Nextafter32(float32(two64), 0)), want: 1<<64 - 1<<40, ok: true},
+	}
+	for _, tc := range uints {
+		var n Number
+		if tc.f32 {
+			n.AsFloat32(float32(tc.f))
+		} else {
+			n.AsFloat64(tc.f)
+		}
+		got, ok := n.CoerceUInt()
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("CoerceUInt(%s %v): got (%d, %t), want (%d, %t)", n.Type(), tc.f, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
 func TestConv32(t *testing.T) {
 	for i := -1 << 24; i < 1<<25; i++ {
 		x := math.Float32bits(float32(i))
