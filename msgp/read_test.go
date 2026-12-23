@@ -336,6 +336,35 @@ func BenchmarkReadMapHeader(b *testing.B) {
 	}
 }
 
+func TestReadMapKeyEmpty(t *testing.T) {
+	for _, key := range [][]byte{
+		{mfixstr},
+		{mstr8, 0},
+		{mstr16, 0, 0},
+		{mstr32, 0, 0, 0, 0},
+		{mbin8, 0},
+	} {
+		in := append(key[:len(key):len(key)], mnil)
+
+		rd := NewReader(bytes.NewReader(in))
+		if k, err := rd.ReadMapKeyPtr(); err != nil || len(k) != 0 {
+			t.Errorf("ReadMapKeyPtr(% x): got %q, %v", key, k, err)
+		}
+		if err := rd.ReadNil(); err != nil {
+			t.Errorf("ReadMapKeyPtr(% x): reading the value: %v", key, err)
+		}
+
+		rd = NewReader(bytes.NewReader(in))
+		if k, err := rd.ReadMapKey(nil); err != nil || len(k) != 0 {
+			t.Errorf("ReadMapKey(% x): got %q, %v", key, k, err)
+		}
+
+		if k, _, err := ReadMapKeyZC(in); err != nil || len(k) != 0 {
+			t.Errorf("ReadMapKeyZC(% x): got %q, %v", key, k, err)
+		}
+	}
+}
+
 func TestReadArrayHeader(t *testing.T) {
 	tests := []struct {
 		Sz uint32
