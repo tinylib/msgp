@@ -21,7 +21,7 @@ func NextType(b []byte) Type {
 	}
 	spec := getBytespec(b[0])
 	t := spec.typ
-	if t == ExtensionType && len(b) > int(spec.size) {
+	if t == ExtensionType && len(b) >= int(spec.size) {
 		var tp int8
 		if spec.extra == constsize {
 			tp = int8(b[1])
