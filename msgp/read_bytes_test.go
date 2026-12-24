@@ -764,6 +764,42 @@ func TestReadIntfBytes(t *testing.T) {
 	}
 }
 
+func TestReadIntfBytesExtensionAtEnd(t *testing.T) {
+	tests := []struct {
+		name string
+		typ  Type
+		val  any
+		enc  []byte
+	}{
+		{"complex64", Complex64Type, complex64(1 + 2i), AppendComplex64(nil, 1+2i)},
+		{"complex128", Complex128Type, 1 + 2i, AppendComplex128(nil, 1+2i)},
+		{"timestamp32", TimeType, time.Unix(1700000000, 0), AppendTimeExt(nil, time.Unix(1700000000, 0))},
+		{"timestamp64", TimeType, time.Unix(1700000000, 5), AppendTimeExt(nil, time.Unix(1700000000, 5))},
+		{"timestamp96", TimeType, time.Unix(-1, 5), AppendTimeExt(nil, time.Unix(-1, 5))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// The type must not depend on whether other data follows.
+			if typ := NextType(tt.enc); typ != tt.typ {
+				t.Errorf("NextType() = %v at the end of the buffer; want %v", typ, tt.typ)
+			}
+			if typ := NextType(AppendNil(tt.enc[:len(tt.enc):len(tt.enc)])); typ != tt.typ {
+				t.Errorf("NextType() = %v with trailing data; want %v", typ, tt.typ)
+			}
+			out, left, err := ReadIntfBytes(tt.enc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(left) != 0 {
+				t.Errorf("expected 0 bytes left; found %d", len(left))
+			}
+			if !reflect.DeepEqual(out, tt.val) {
+				t.Errorf("ReadIntfBytes() = %#v; want %#v", out, tt.val)
+			}
+		})
+	}
+}
+
 func BenchmarkSkipBytes(b *testing.B) {
 	var buf bytes.Buffer
 	en := NewWriter(&buf)
