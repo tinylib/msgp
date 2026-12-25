@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"math"
 	"strconv"
 	"unicode/utf8"
 )
@@ -239,9 +240,21 @@ func rwNil(dst jsWriter, src *Reader) (int, error) {
 	return dst.Write(null)
 }
 
+// checkJSONFloat returns an error for NaN and infinite values, which JSON
+// numbers cannot express.
+func checkJSONFloat(f float64) error {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return errJSONFloat{}
+	}
+	return nil
+}
+
 func rwFloat32(dst jsWriter, src *Reader) (int, error) {
 	f, err := src.ReadFloat32()
 	if err != nil {
+		return 0, err
+	}
+	if err = checkJSONFloat(float64(f)); err != nil {
 		return 0, err
 	}
 	src.scratch = strconv.AppendFloat(src.scratch[:0], float64(f), 'f', -1, 32)
@@ -251,6 +264,9 @@ func rwFloat32(dst jsWriter, src *Reader) (int, error) {
 func rwFloat64(dst jsWriter, src *Reader) (int, error) {
 	f, err := src.ReadFloat64()
 	if err != nil {
+		return 0, err
+	}
+	if err = checkJSONFloat(f); err != nil {
 		return 0, err
 	}
 	src.scratch = strconv.AppendFloat(src.scratch[:0], f, 'f', -1, 64)
