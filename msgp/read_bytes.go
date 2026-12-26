@@ -825,6 +825,10 @@ func readBytesBytes(b []byte, scratch []byte, zc bool) (v []byte, o []byte, err 
 			err = ErrShortBytes
 			return
 		}
+		if !fitsInt(big.Uint32(b), 0) {
+			err = ErrShortBytes
+			return
+		}
 		read = int(big.Uint32(b))
 		b = b[4:]
 
@@ -960,6 +964,10 @@ func ReadStringZC(b []byte) (v []byte, o []byte, err error) {
 
 		case mstr32:
 			if len(b) < 4 {
+				err = ErrShortBytes
+				return
+			}
+			if !fitsInt(big.Uint32(b), 0) {
 				err = ErrShortBytes
 				return
 			}
@@ -1347,6 +1355,12 @@ func skipDepth(b []byte, depth int) ([]byte, error) {
 	return b, nil
 }
 
+// fitsInt returns whether n plus the size of its header fits into an int.
+// It always does on 64 bit platforms.
+func fitsInt(n uint32, header int) bool {
+	return uint64(n)+uint64(header) <= math.MaxInt
+}
+
 // returns (skip N bytes, skip M objects, error)
 func getSize(b []byte) (uintptr, uintptr, error) {
 	l := len(b)
@@ -1371,10 +1385,16 @@ func getSize(b []byte) (uintptr, uintptr, error) {
 	case extra16:
 		return uintptr(size) + uintptr(big.Uint16(b[1:])), 0, nil
 	case extra32:
+		if !fitsInt(big.Uint32(b[1:]), int(size)) {
+			return 0, 0, ErrShortBytes
+		}
 		return uintptr(size) + uintptr(big.Uint32(b[1:])), 0, nil
 	case map16v:
 		return uintptr(size), 2 * uintptr(big.Uint16(b[1:])), nil
 	case map32v:
+		if !fitsInt(big.Uint32(b[1:]), 0) {
+			return 0, 0, ErrShortBytes
+		}
 		return uintptr(size), 2 * uintptr(big.Uint32(b[1:])), nil
 	case array16v:
 		return uintptr(size), uintptr(big.Uint16(b[1:])), nil

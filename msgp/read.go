@@ -362,10 +362,16 @@ func getNextSize(r *fwd.Reader) (uintptr, uintptr, error) {
 	case extra16:
 		return uintptr(size) + uintptr(big.Uint16(b[1:])), 0, nil
 	case extra32:
+		if !fitsInt(big.Uint32(b[1:]), int(size)) {
+			return 0, 0, ErrLimitExceeded
+		}
 		return uintptr(size) + uintptr(big.Uint32(b[1:])), 0, nil
 	case map16v:
 		return uintptr(size), 2 * uintptr(big.Uint16(b[1:])), nil
 	case map32v:
+		if !fitsInt(big.Uint32(b[1:]), 0) {
+			return 0, 0, ErrLimitExceeded
+		}
 		return uintptr(size), 2 * uintptr(big.Uint32(b[1:])), nil
 	case array16v:
 		return uintptr(size), uintptr(big.Uint16(b[1:])), nil
@@ -521,6 +527,9 @@ func (m *Reader) ReadMapKeyPtr() ([]byte, error) {
 		p, err = m.R.Next(5)
 		if err != nil {
 			return nil, err
+		}
+		if !fitsInt(big.Uint32(p[1:]), 0) {
+			return nil, ErrLimitExceeded
 		}
 		read = int(big.Uint32(p[1:]))
 	default:
@@ -1001,6 +1010,10 @@ func (m *Reader) ReadBytes(scratch []byte) (b []byte, err error) {
 		if err != nil {
 			return
 		}
+		if !fitsInt(big.Uint32(p[1:]), 0) {
+			err = ErrLimitExceeded
+			return
+		}
 		read = int64(big.Uint32(p[1:]))
 	default:
 		err = badPrefix(BinType, lead)
@@ -1049,6 +1062,10 @@ func (m *Reader) ReadBytesLimit(scratch []byte, n int64) (b []byte, err error) {
 	case mbin32:
 		p, err = m.R.Next(5)
 		if err != nil {
+			return
+		}
+		if !fitsInt(big.Uint32(p[1:]), 0) {
+			err = ErrLimitExceeded
 			return
 		}
 		read = int64(big.Uint32(p[1:]))
@@ -1195,6 +1212,10 @@ func (m *Reader) ReadStringAsBytes(scratch []byte) (b []byte, err error) {
 		if err != nil {
 			return
 		}
+		if !fitsInt(big.Uint32(p[1:]), 0) {
+			err = ErrLimitExceeded
+			return
+		}
 		read = int64(big.Uint32(p[1:]))
 	default:
 		err = badPrefix(StrType, lead)
@@ -1288,6 +1309,10 @@ func (m *Reader) ReadString() (s string, err error) {
 	case mstr32:
 		p, err = m.R.Next(5)
 		if err != nil {
+			return
+		}
+		if !fitsInt(big.Uint32(p[1:]), 0) {
+			err = ErrLimitExceeded
 			return
 		}
 		read = int64(big.Uint32(p[1:]))
@@ -1616,7 +1641,7 @@ func (m *Reader) ReadIntf() (i any, err error) {
 		} else {
 			defer done()
 		}
-		if sz > m.GetMaxElements() {
+		if sz > m.GetMaxElements() || !fitsInt(sz, 0) {
 			err = ErrLimitExceeded
 			return
 		}

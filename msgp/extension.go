@@ -360,6 +360,10 @@ func (m *Reader) peekExtensionHeader() (offset int, length int, extType int8, er
 		}
 		offset = 6
 		extType = int8(p[5])
+		if !fitsInt(big.Uint32(p[1:]), offset) {
+			err = ErrLimitExceeded
+			return
+		}
 		length = int(big.Uint32(p[1:]))
 
 	default:
@@ -549,6 +553,9 @@ func readExt(b []byte) (typ int8, remain []byte, data []byte, err error) {
 		off = 4
 	case mext32:
 		if l < 6 {
+			return 0, b, nil, ErrShortBytes
+		}
+		if !fitsInt(big.Uint32(b[1:]), 6) {
 			return 0, b, nil, ErrShortBytes
 		}
 		sz = int(big.Uint32(b[1:]))

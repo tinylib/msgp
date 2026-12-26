@@ -400,6 +400,10 @@ func rwString(dst jsWriter, src *Reader) (n int, err error) {
 		if err != nil {
 			return
 		}
+		if !fitsInt(big.Uint32(p[1:]), 0) {
+			err = ErrLimitExceeded
+			return
+		}
 		read = int(big.Uint32(p[1:]))
 	default:
 		err = badPrefix(StrType, lead)
