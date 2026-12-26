@@ -256,6 +256,9 @@ func rwFloat32Bytes(w jsWriter, msg []byte, scratch []byte, depth int) ([]byte, 
 	if err != nil {
 		return msg, scratch, err
 	}
+	if err = checkJSONFloat(float64(f)); err != nil {
+		return msg, scratch, err
+	}
 	scratch = strconv.AppendFloat(scratch[:0], float64(f), 'f', -1, 32)
 	_, err = w.Write(scratch)
 	return msg, scratch, err
@@ -266,6 +269,9 @@ func rwFloat64Bytes(w jsWriter, msg []byte, scratch []byte, depth int) ([]byte, 
 	var err error
 	f, msg, err = ReadFloat64Bytes(msg)
 	if err != nil {
+		return msg, scratch, err
+	}
+	if err = checkJSONFloat(f); err != nil {
 		return msg, scratch, err
 	}
 	scratch = strconv.AppendFloat(scratch[:0], f, 'f', -1, 64)

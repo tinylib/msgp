@@ -156,6 +156,13 @@ type errLimitExceeded struct{}
 func (e errLimitExceeded) Error() string   { return "msgp: configured reader limit exceeded" }
 func (e errLimitExceeded) Resumable() bool { return false }
 
+type errJSONFloat struct{}
+
+func (e errJSONFloat) Error() string {
+	return "msgp: NaN and infinite floats have no JSON representation"
+}
+func (e errJSONFloat) Resumable() bool { return false }
+
 type errDuplicateEntry struct{}
 
 func (e errDuplicateEntry) Error() string   { return "msgp: duplicate map key or field" }

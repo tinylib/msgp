@@ -3,6 +3,7 @@ package msgp
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"reflect"
 	"testing"
 	"unicode/utf8"
@@ -124,6 +125,29 @@ func TestCopyJSONNegativeUTF8(t *testing.T) {
 	expected := `"\ufffd"`
 	if js.String() != expected {
 		t.Errorf("Expected: '%s', got: '%s'", expected, js.String())
+	}
+}
+
+// NaN and infinite floats are not JSON numbers, so they must not be written as such.
+func TestCopyJSONNonFiniteFloats(t *testing.T) {
+	for _, f := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		for _, msg := range [][]byte{AppendFloat64(nil, f), AppendFloat32(nil, float32(f))} {
+			var js bytes.Buffer
+			_, err := CopyToJSON(&js, bytes.NewReader(msg))
+			if err == nil {
+				t.Errorf("CopyToJSON(%v): expected an error, wrote %q", f, js.String())
+			}
+
+			js.Reset()
+			if _, err = UnmarshalAsJSON(&js, msg); err == nil {
+				t.Errorf("UnmarshalAsJSON(%v): expected an error, wrote %q", f, js.String())
+			}
+		}
+	}
+
+	var js bytes.Buffer
+	if _, err := UnmarshalAsJSON(&js, AppendFloat64(nil, 1.5)); err != nil || js.String() != "1.5" {
+		t.Errorf("UnmarshalAsJSON(1.5) = %q, %v", js.String(), err)
 	}
 }
 
