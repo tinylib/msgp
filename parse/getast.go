@@ -93,7 +93,7 @@ func File(name string, unexported bool, directives []string) (*FileSet, error) {
 		fs.Package = one.Name
 		for _, fl := range one.Files {
 			pushstate(fl.Name.Name)
-			fs.Directives = append(fs.Directives, yieldComments(fl.Comments)...)
+			fs.Directives = append(fs.Directives, yieldComments(fl)...)
 			fs.addDeclared(fl)
 			if !unexported {
 				ast.FileExports(fl)
@@ -107,7 +107,7 @@ func File(name string, unexported bool, directives []string) (*FileSet, error) {
 			return nil, err
 		}
 		fs.Package = f.Name.Name
-		fs.Directives = append(fs.Directives, yieldComments(f.Comments)...)
+		fs.Directives = append(fs.Directives, yieldComments(f)...)
 		fs.addDeclared(f)
 		if !unexported {
 			ast.FileExports(f)
