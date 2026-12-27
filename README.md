@@ -56,6 +56,26 @@ of `*bufio.Writer` and `*bufio.Reader`, respectively.)
 An important thing to note is that msgp operates on *individual files*. 
 This means if your structs include types defined in other files, these must be processed as well.
 
+### Tuple declarations
+
+To encode a struct as an array in field order, place `//msgp:tuple` directly
+above its declaration. There is no need to repeat the type name.
+
+```go
+//msgp:tuple
+type Point struct {
+	X, Y int
+}
+```
+
+Inside a `type (...)` block, put the directive above the individual type.
+A comment above the whole block or separated from the type by a blank line
+does not select a type. The same shorthand works for `//msgp:vartuple`.
+Explicit targets such as `//msgp:tuple Point Size` still take precedence.
+
+Switching an existing type from a map to a tuple changes its wire format.
+Keep field order stable when exchanging tuples with older readers.
+
 ### Features
 
  - Extremely fast generated code

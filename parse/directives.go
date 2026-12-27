@@ -69,17 +69,54 @@ func passignore(m gen.Method, text []string, p *gen.Printer) error {
 	return nil
 }
 
-// find all comment lines that begin with //msgp:
-func yieldComments(c []*ast.CommentGroup) []string {
+// Collect directives in source order, including those outside declarations.
+func yieldComments(file *ast.File) []string {
 	var out []string
-	for _, cg := range c {
+	var owners map[*ast.CommentGroup]string
+	for _, cg := range file.Comments {
 		for _, line := range cg.List {
 			if after, ok := strings.CutPrefix(line.Text, linePrefix); ok {
+				switch op := strings.TrimRight(after, " \t"); op {
+				case "tuple", "vartuple":
+					if owners == nil {
+						owners = typeDocOwners(file)
+					}
+					if name, ok := owners[cg]; ok {
+						after = op + " " + name
+					}
+				}
 				out = append(out, after)
 			}
 		}
 	}
 	return out
+}
+
+// A single type's documentation belongs to its GenDecl, but inside a
+// type block each TypeSpec has its own Doc. Never guess a target for
+// a comment on the entire block, even if only one type is exported.
+func typeDocOwners(file *ast.File) map[*ast.CommentGroup]string {
+	owners := make(map[*ast.CommentGroup]string)
+	for _, d := range file.Decls {
+		decl, ok := d.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, s := range decl.Specs {
+			spec, ok := s.(*ast.TypeSpec)
+			if !ok || spec.Assign.IsValid() {
+				continue
+			}
+			doc := spec.Doc
+			if !decl.Lparen.IsValid() {
+				doc = decl.Doc
+			}
+			if doc != nil {
+				owners[doc] = spec.Name.Name
+			}
+		}
+	}
+	return owners
 }
 
 //msgp:shim {Type} as:{NewType} using:{toFunc/fromFunc} mode:{Mode}
